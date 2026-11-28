@@ -1270,8 +1270,8 @@ for(const entry of codes){
     let out='';
     const code=String(typeof entry==='string' ? entry : entry.code);
     const used=typeof entry==='object' && entry.etat!=='vierge';
-    const qr=qrModel(code),size=qr.getModuleCount(),pitch=mm(40)/(size+8);
-    const ox=(PAGE_W-mm(40))/2+pitch*4,oy=mm(16)+pitch*4;
+    const qr=qrModel(code),size=qr.getModuleCount(),pitch=mm(34)/(size+8);
+    const ox=(PAGE_W-mm(34))/2+pitch*4,oy=mm(23)+pitch*4;
     for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(qr.isDark(r,c)){
         out+=rect(ox+c*pitch,oy+(size-r-1)*pitch,pitch+.015,pitch+.015,true);
     }
@@ -1280,7 +1280,7 @@ for(const entry of codes){
     const groupX=(PAGE_W-logoWidth)/2;
     out+='q '+logoWidth+' 0 0 '+logoHeight+' '+groupX+' '+mm(66)+' cm /Logo Do Q\n';
     out+=pdfText('CIS LE CHESNE',(PAGE_W-titleWidth)/2,mm(60),titleSize,true);
-    out+=pdfText(code,(PAGE_W-code.length*12*.556)/2,mm(17),12,true);
+    out+=pdfText(code,(PAGE_W-code.length*10*.556)/2,mm(20),10,true);
     if(used)out+=pdfText('DEJA ATTRIBUEE',(PAGE_W-6*7.4)/2,mm(12),6,true);
     streams.push(out);
 }
