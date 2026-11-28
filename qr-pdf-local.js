@@ -1280,8 +1280,8 @@ for(const entry of codes){
     const groupX=(PAGE_W-logoWidth)/2;
     out+='q '+logoWidth+' 0 0 '+logoHeight+' '+groupX+' '+mm(66)+' cm /Logo Do Q\n';
     out+=pdfText('CIS LE CHESNE',(PAGE_W-titleWidth)/2,mm(60),titleSize,true);
-    out+=pdfText(code,(PAGE_W-code.length*12*.556)/2,mm(10),12,true);
-    if(used)out+=pdfText('DEJA ATTRIBUEE',(PAGE_W-6*7.4)/2,mm(5),6,true);
+    out+=pdfText(code,(PAGE_W-code.length*12*.556)/2,mm(17),12,true);
+    if(used)out+=pdfText('DEJA ATTRIBUEE',(PAGE_W-6*7.4)/2,mm(12),6,true);
     streams.push(out);
 }
 const objs=[null],add=s=>(objs.push(s),objs.length-1),catalog=add(''),pages=add(''),font1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'),font2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'),refs=[];
