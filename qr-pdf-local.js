@@ -1267,29 +1267,29 @@ function qrModel(value){const qr=new QRCode(0,1);qr.addData(String(value));qr.ma
 function makePDF(codes){
 const streams=[];
 for(const entry of codes){
-    let out='';
+    let out='1 g 0 0 '+PAGE_H+' '+PAGE_W+' re f\n0 g\nq 0 1 -1 0 '+PAGE_H+' 0 cm\n';
     const code=String(typeof entry==='string' ? entry : entry.code);
     const used=typeof entry==='object' && entry.etat!=='vierge';
     const qr=qrModel(code),size=qr.getModuleCount(),pitch=mm(34)/(size+8);
-    const ox=(PAGE_W-mm(34))/2+pitch*4,oy=mm(28)+pitch*4;
+    const ox=(PAGE_W-mm(34))/2+pitch*4,oy=mm(24)+pitch*4;
     for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(qr.isDark(r,c)){
         out+=rect(ox+c*pitch,oy+(size-r-1)*pitch,pitch+.015,pitch+.015,true);
     }
     const logoHeight=mm(12),logoWidth=logoHeight*LOGO_W/LOGO_H;
-    const titleSize=12,titleWidth=titleSize*7.668,gap=mm(2);
+    const titleSize=11,titleWidth=titleSize*7.668,gap=mm(2);
     const groupX=(PAGE_W-logoWidth)/2;
-    out+='q '+logoWidth+' 0 0 '+logoHeight+' '+groupX+' '+mm(66)+' cm /Logo Do Q\n';
-    out+=pdfText('CIS LE CHESNE',(PAGE_W-titleWidth)/2,mm(60),titleSize,true);
-    out+=pdfText(code,(PAGE_W-code.length*8*.556)/2,mm(25),8,true);
-    if(used)out+=pdfText('DEJA ATTRIBUEE',(PAGE_W-6*7.4)/2,mm(12),6,true);
-    streams.push(out);
+    out+='q '+logoWidth+' 0 0 '+logoHeight+' '+groupX+' '+mm(63)+' cm /Logo Do Q\n';
+    out+=pdfText('CIS LE CHESNE',(PAGE_W-titleWidth)/2,mm(58),titleSize,true);
+    out+=pdfText(code,(PAGE_W-code.length*7*.556)/2,mm(16),7,true);
+    if(used)out+=pdfText('DEJA ATTRIBUEE',(PAGE_W-6*7.4)/2,mm(13),6,true);
+    streams.push(out+'Q\n');
 }
 const objs=[null],add=s=>(objs.push(s),objs.length-1),catalog=add(''),pages=add(''),font1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'),font2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'),refs=[];
 const logoData=LOGO_HEX+'>';
 const logo=add('<< /Type /XObject /Subtype /Image /Width '+LOGO_W+' /Height '+LOGO_H+
 ' /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length '+logoData.length+
 ' >>\nstream\n'+logoData+'\nendstream');
-for(const s of streams){const content=add('<< /Length '+new TextEncoder().encode(s).length+' >>\nstream\n'+s+'endstream');refs.push(add('<< /Type /Page /Parent '+pages+' 0 R /MediaBox [0 0 '+PAGE_W.toFixed(2)+' '+PAGE_H.toFixed(2)+'] /Resources << /Font << /F1 '+font1+' 0 R /F2 '+font2+' 0 R >> /XObject << /Logo '+logo+' 0 R >> >> /Contents '+content+' 0 R >>'));}
+for(const s of streams){const content=add('<< /Length '+new TextEncoder().encode(s).length+' >>\nstream\n'+s+'endstream');refs.push(add('<< /Type /Page /Parent '+pages+' 0 R /MediaBox [0 0 '+PAGE_H.toFixed(2)+' '+PAGE_W.toFixed(2)+'] /Resources << /Font << /F1 '+font1+' 0 R /F2 '+font2+' 0 R >> /XObject << /Logo '+logo+' 0 R >> >> /Contents '+content+' 0 R >>'));}
 objs[catalog]='<< /Type /Catalog /Pages '+pages+' 0 R >>';objs[pages]='<< /Type /Pages /Count '+refs.length+' /Kids ['+refs.map(x=>x+' 0 R').join(' ')+'] >>';
 const enc=new TextEncoder(),chunks=['%PDF-1.4\n'],offsets=[0];let len=enc.encode(chunks[0]).length;for(let i=1;i<objs.length;i++){offsets[i]=len;const s=i+' 0 obj\n'+objs[i]+'\nendobj\n';chunks.push(s);len+=enc.encode(s).length;}const xref=len;let tail='xref\n0 '+objs.length+'\n0000000000 65535 f \n';for(let i=1;i<objs.length;i++)tail+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';tail+='trailer\n<< /Size '+objs.length+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';chunks.push(tail);return new Blob(chunks,{type:'application/pdf'});
 }
