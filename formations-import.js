@@ -26,7 +26,8 @@
      const mo=months[mi],bottom=months[mi+1]?.y-10||view.height-38;
      const candidates=ts.filter(t=>/^\d{1,2}$/.test(t.s)&&t.x>mo.x+mo.w&&Math.abs(t.y-mo.y)<18);
      const dr=lignes(candidates).sort((a,b)=>b.items.length-a.items.length)[0];const days=dr?.items.filter(t=>+t.s>=1&&+t.s<=31).sort((a,b)=>+a.s-+b.s)||[];
-     const n=new Date(mo.year,mo.month,0).getDate();if(days.length!==n||days.some((d,i)=>+d.s!==i+1))throw Error(`${mo.s} : colonnes des jours non reconnues. Publication bloquée pour éviter des dates erronées.`);
+     const attendu=new Date(mo.year,mo.month,0).getDate(),n=days.length;if(n<attendu-1||n>attendu||days.some((d,i)=>+d.s!==i+1))throw Error(`${mo.s} : colonnes des jours non reconnues. Publication bloquée pour éviter des dates erronées.`);
+     if(n<attendu)notes.push(`${mo.s} : le jour ${attendu} est absent du PDF ; aucune date ne sera déduite pour ce jour.`);
      const centers=days.map(t=>t.x+t.w/2),step=(centers[n-1]-centers[0])/(n-1),left=centers[0]-step/2,right=centers[n-1]+step/2;
      if(days.some((d,i)=>Math.abs(centers[i]-(centers[0]+i*step))>step*.12))throw Error(`${mo.s} : colonnes irrégulières, vérifie le format du PDF.`);
      const bounds=[centers[0]-(centers[1]-centers[0])/2,...centers.slice(1).map((c,i)=>(c+centers[i])/2),centers[n-1]+(centers[n-1]-centers[n-2])/2];
