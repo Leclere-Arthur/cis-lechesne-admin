@@ -32,7 +32,7 @@
      if(days.some((d,i)=>Math.abs(centers[i]-(centers[0]+i*step))>step*.12))throw Error(`${mo.s} : colonnes irrégulières, vérifie le format du PDF.`);
      const bounds=[centers[0]-(centers[1]-centers[0])/2,...centers.slice(1).map((c,i)=>(c+centers[i])/2),centers[n-1]+(centers[n-1]-centers[n-2])/2];
      const leftRows=lignes(ts.filter(t=>t.x<left-2&&t.x>left*.23&&t.y>Math.max(mo.y,dr.y)+12&&t.y<bottom));
-     const rows=leftRows.filter(r=>/^(fi\s+equipier|chef\s+d|balisage|module\s+secours|brevet|eval)/.test(F.norm(r.text)));
+     const rows=leftRows.filter(r=>/^(fi\s+equipier|conducteur|chef\s+d|balisage|module\s+secours|brevet|eval)/.test(F.norm(r.text)));
      if(!rows.length){notes.push(`${mo.s} : aucune ligne de formation reconnue.`);continue;}
      for(let ri=0;ri<rows.length;ri++){
       const row=rows[ri];
@@ -40,8 +40,12 @@
       const continuation=leftRows.filter(r=>r.y>row.y+1.6&&r.y<(rows[ri+1]?.y??bottom)-1.6&&r.y-row.y<=14&& !/^(vacances|manifestations|interne|horaires)/i.test(r.text));
       const label=[row.text,...continuation.map(r=>r.text)].join(' ');
       const lieuTexte=label.split(/\bRP\s*[:.]?/i)[0];
-      const height=Math.min(24,rows[ri+1]?rows[ri+1].y-row.y:ri?row.y-rows[ri-1].y:16),yy=row.y-row.items[0].h*.45;
-      const blocks=lignes(ts.filter(t=>t.x>=left-1&&t.x<right&&Math.abs(t.y-row.y)<height*.5)).flatMap(r=>{
+      const anchor=row.y-row.items[0].h*.45;
+      // Mesurer la hauteur réelle de la cellule de gauche, et non l'écart entre intitulés.
+      const sampleX=left-5, base=pixel(sampleX,anchor), same=y=>pixel(sampleX,y).every((v,i)=>Math.abs(v-base[i])<25);
+      let top=anchor,bottomRow=anchor;while(top>anchor-30&&same(top-.5))top-=.5;while(bottomRow<anchor+40&&same(bottomRow+.5))bottomRow+=.5;
+      const height=bottomRow-top,yy=(top+bottomRow)/2;
+      const blocks=lignes(ts.filter(t=>t.x>=left-1&&t.x<right&&t.y-t.h*.4>=top&&t.y-t.h*.4<=bottomRow)).flatMap(r=>{
        // PDF.js peut scinder les mots d’une même case ; les réunir par proximité.
        const out=[];for(const t of r.items){const last=out[out.length-1];if(last&&t.x-(last.x+last.w)<4&&Math.abs(t.y-last.y)<2){last.s+=' '+t.s;last.w=t.x+t.w-last.x;}else out.push({...t});}return out;
       }).filter(t=>/[a-zéè]/i.test(t.s)&&!/^vacances|cross$/i.test(t.s));
@@ -58,17 +62,17 @@
         let a=null,z=null;for(let k=0;k<=n;k++){const x=bounds[k];let black=false;for(const delta of [-1,-.75,-.5,-.25,0,.25,.5,.75,1])if(border(x+delta))black=true;if(black&&x<cx)a=k;if(black&&x>cx&&z===null)z=k-1;}
         if(a!==null&&z!==null&&z>=a&&z-a<8)range=[a,z];
        }
-       if(!range){notes.push(`${mo.s} — ${row.text} (${b.s}) : période non reconnue, à ajouter dans l’aperçu.`);continue;}
+       if(!range){throw Error(`${mo.s} — ${row.text} (${b.s}) : période non reconnue. Import bloqué pour éviter une date erronée.`);}
        let ty=F.type(row.text);if(/^sr0[ab]$/.test(ty)&&/sr0[ab]/i.test(b.s))ty=/sr0a/i.test(b.s)?'sr0a':'sr0b';if(ty==='ps_suap')ty=/suap/i.test(b.s)?'suap':'ps';
-       const code=b.s.replace(/\s+/g,' ').trim();const intitule=F.type(row.text)!==ty&&ri>0&&F.type(rows[ri-1].text)===ty?rows[ri-1].text:label;let lieu=/Charleville\s+ou\s+Sedan/i.test(lieuTexte)?"Charleville ou Sedan":F.lieu(lieuTexte);if(/^sr0[ab]$/.test(ty)&&lieu==='Lieu non précisé'&&ri>0&&F.type(rows[ri-1].text)==='sr0a')lieu=F.lieu(rows[ri-1].text);
+       const code=b.s.replace(/\s+/g,' ').trim();const intitule=F.type(row.text)!==ty&&ri>0&&F.type(rows[ri-1].text)===ty?rows[ri-1].text:label;let lieu=/[eé]tat[\s-]+major/i.test(lieuTexte)?'État-Major':/Charleville\s+ou\s+Sedan/i.test(lieuTexte)?"Charleville ou Sedan":F.lieu(lieuTexte);if(/^sr0[ab]$/.test(ty)&&lieu==='Lieu non précisé'&&ri>0&&F.type(rows[ri-1].text)==='sr0a')lieu=F.lieu(rows[ri-1].text);
        const dates=[];for(let d=range[0]+1;d<=range[1]+1;d++)dates.push(`${mo.year}-${String(mo.month).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
        // Le numéro dans la ligne de gauche est prioritaire sur les libellés abrégés.
-       const number=code.match(/-\s*(\d+)\s*$/)?.[1]||row.text.match(/(?:SPV|\))\s*[- ]*(\d+)\b/i)?.[1];
+       const number=code.match(/(?:-|\s)(\d+)\s*$/)?.[1]||row.text.match(/(?:SPV|\))\s*[- ]*(\d+)\b/i)?.[1];
        const prefix={integration:'INT',incendie:'INC',ps:'PS',suap:'SUAP',ppabe:'PPABE',ce:'CE',ca1e:'CA1E',cate:'CATE',sr0a:'SR0A',sr0b:'SR0B',sr2:'SR2',ca_sr:'CA-SR',jsp:'BNJSP',eval_ce_cate:'EVAL-CE-CATE',eval_ca1e:'EVAL-CA1E'}[ty]||'FORMATION';
        const jsp=ty==='suap'&&/JSP/i.test(row.text)?'-JSP'+(code.match(/JSP\s*(.+?)(?:\s*\(|$)/i)?.[1]||'').replace(/[^0-9a-z]/gi,''):'';
        const normalized=prefix+(number?'-'+number:'')+jsp;
        const partage=/JSP\s*1\s*et\s*2/i.test(code);if(partage)notes.push(`${mo.s} : deux sessions JSP partagent le même bloc, leur répartition doit être confirmée.`);
-       tous.push({type:ty,code:normalized,lieu,intitule,dates,pages:[pageNo],separation:partage?`${mo.year}-${mo.month}`:'',notes:/JSP/i.test(row.text)?(partage?'Deux sessions JSP indiquées ensemble sur le document ; répartition à confirmer.':'Session JSP.'):''});
+       tous.push({type:ty,code:normalized,lieu,intitule,dates,pages:[pageNo],separation:partage||!number?`${mo.year}-${mo.month}-${range[0]+1}-${ri}`:'',notes:/JSP/i.test(row.text)?(partage?'Deux sessions JSP indiquées ensemble sur le document ; répartition à confirmer.':'Session JSP.'):''});
       }
      }
     }
