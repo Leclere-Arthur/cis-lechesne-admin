@@ -31,10 +31,16 @@
      const centers=days.map(t=>t.x+t.w/2),step=(centers[n-1]-centers[0])/(n-1),left=centers[0]-step/2,right=centers[n-1]+step/2;
      if(days.some((d,i)=>Math.abs(centers[i]-(centers[0]+i*step))>step*.12))throw Error(`${mo.s} : colonnes irrégulières, vérifie le format du PDF.`);
      const bounds=[centers[0]-(centers[1]-centers[0])/2,...centers.slice(1).map((c,i)=>(c+centers[i])/2),centers[n-1]+(centers[n-1]-centers[n-2])/2];
-     const rows=lignes(ts.filter(t=>t.x<left-2&&t.x>left*.23&&t.y>Math.max(mo.y,dr.y)+12&&t.y<bottom)).filter(r=>/^(fi\s+equipier|chef\s+d|balisage|module\s+secours|brevet|eval)/.test(F.norm(r.text)));
+     const leftRows=lignes(ts.filter(t=>t.x<left-2&&t.x>left*.23&&t.y>Math.max(mo.y,dr.y)+12&&t.y<bottom));
+     const rows=leftRows.filter(r=>/^(fi\s+equipier|chef\s+d|balisage|module\s+secours|brevet|eval)/.test(F.norm(r.text)));
      if(!rows.length){notes.push(`${mo.s} : aucune ligne de formation reconnue.`);continue;}
      for(let ri=0;ri<rows.length;ri++){
-      const row=rows[ri],height=Math.min(24,rows[ri+1]?rows[ri+1].y-row.y:ri?row.y-rows[ri-1].y:16),yy=row.y-row.items[0].h*.45;
+      const row=rows[ri];
+      // Les compléments de lieu sont souvent sur une deuxième ligne, parfois au-dessus du libellé suivant.
+      const continuation=leftRows.filter(r=>r.y>row.y+1.6&&r.y<(rows[ri+1]?.y??bottom)-1.6&&r.y-row.y<=14&& !/^(vacances|manifestations|interne|horaires)/i.test(r.text));
+      const label=[row.text,...continuation.map(r=>r.text)].join(' ');
+      const lieuTexte=label.split(/\bRP\s*[:.]?/i)[0];
+      const height=Math.min(24,rows[ri+1]?rows[ri+1].y-row.y:ri?row.y-rows[ri-1].y:16),yy=row.y-row.items[0].h*.45;
       const blocks=lignes(ts.filter(t=>t.x>=left-1&&t.x<right&&Math.abs(t.y-row.y)<height*.5)).flatMap(r=>{
        // PDF.js peut scinder les mots d’une même case ; les réunir par proximité.
        const out=[];for(const t of r.items){const last=out[out.length-1];if(last&&t.x-(last.x+last.w)<4&&Math.abs(t.y-last.y)<2){last.s+=' '+t.s;last.w=t.x+t.w-last.x;}else out.push({...t});}return out;
@@ -54,7 +60,7 @@
        }
        if(!range){notes.push(`${mo.s} — ${row.text} (${b.s}) : période non reconnue, à ajouter dans l’aperçu.`);continue;}
        let ty=F.type(row.text);if(/^sr0[ab]$/.test(ty)&&/sr0[ab]/i.test(b.s))ty=/sr0a/i.test(b.s)?'sr0a':'sr0b';if(ty==='ps_suap')ty=/suap/i.test(b.s)?'suap':'ps';
-       const code=b.s.replace(/\s+/g,' ').trim();const intitule=F.type(row.text)!==ty&&ri>0&&F.type(rows[ri-1].text)===ty?rows[ri-1].text:row.text;let lieu=F.lieu(row.text);if(/^sr0[ab]$/.test(ty)&&lieu==='Lieu non précisé'&&ri>0&&F.type(rows[ri-1].text)==='sr0a')lieu=F.lieu(rows[ri-1].text);
+       const code=b.s.replace(/\s+/g,' ').trim();const intitule=F.type(row.text)!==ty&&ri>0&&F.type(rows[ri-1].text)===ty?rows[ri-1].text:label;let lieu=/Charleville\s+ou\s+Sedan/i.test(lieuTexte)?"Charleville ou Sedan":F.lieu(lieuTexte);if(/^sr0[ab]$/.test(ty)&&lieu==='Lieu non précisé'&&ri>0&&F.type(rows[ri-1].text)==='sr0a')lieu=F.lieu(rows[ri-1].text);
        const dates=[];for(let d=range[0]+1;d<=range[1]+1;d++)dates.push(`${mo.year}-${String(mo.month).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
        // Le numéro dans la ligne de gauche est prioritaire sur les libellés abrégés.
        const number=code.match(/-\s*(\d+)\s*$/)?.[1]||row.text.match(/(?:SPV|\))\s*[- ]*(\d+)\b/i)?.[1];
