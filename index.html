@@ -348,6 +348,7 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid
 <button class="icon" onclick="openWin('notifications')"><span class="ico">🔔</span><span>Notifications</span></button>
 
 <button class="icon" onclick="ouvrirExports()"><span class="ico"><svg viewBox="0 0 32 32" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 4H6v24h20V17M19 4v8h7M19 4l7 8"/><path d="M12 18h14m-4-4 4 4-4 4"/></svg></span><span>Export</span></button>
+<button class="icon" onclick="openWin('prevention')"><span class="ico">📊</span><span>Statistiques prévention</span></button>
 <button class="icon" onclick="openWin('settings')"><span class="ico">⚙️</span><span>Paramètres</span></button>
 </div>
 
@@ -433,6 +434,61 @@ table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid
 <label>Message</label><textarea class="retro" id="n-msg" maxlength="500"></textarea></div>
 <p><button class="retro" onclick="sendNotification()">Envoyer</button></p></fieldset><div id="notifications-status" class="status"></div></div></div>
 
+<div class="window" id="win-prevention"><div class="titlebar" data-win="prevention"><span>📊 Statistiques prévention</span><div class="win-actions"><button class="wbtn" onclick="minWin('prevention')" title="Réduire">_</button><button class="wbtn" onclick="maxWin('prevention')" title="Plein écran">□</button><button class="x" onclick="closeWin('prevention')" title="Fermer">X</button></div></div><div class="content"><div id="prevention-host"></div>
+<script>
+window.bilanPrevention=(()=>{
+const root=document.querySelector('#prevention-host').attachShadow({mode:'open'});
+root.innerHTML=`<style>
+*{box-sizing:border-box}:host{display:block;color:#112f50;background:#f0f5fa;min-height:100%;font:15px/1.45 "Segoe UI",Arial,sans-serif;text-align:left}
+main{max-width:1160px;margin:auto;padding:clamp(10px,2vw,28px)}
+header,.tools,.line,.legend{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.6px}h2{font-size:17px;margin-bottom:12px}
+button,select{background:white;border:1px solid #aebfd2;color:#123052;border-radius:5px;font:inherit;padding:8px 11px;cursor:pointer}
+#reload{background:#075ca0;border-color:#075ca0;color:white}button:disabled{opacity:.55}
+small,#status,footer{font-size:13px;color:#425c74}#status{margin:12px 0}
+.grid,.duo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.duo{grid-template-columns:1fr 1fr}
+article{border:1px solid #d5e0eb;border-radius:9px;padding:17px;background:white;min-width:0}
+.grid article{border-top:3px solid #0879bb}.grid article:nth-child(3){border-top-color:#078376}.grid article:last-child{border-top-color:#cb4e25}
+strong{display:block;font-size:30px;font-weight:650;font-variant-numeric:tabular-nums}
+#graph{margin:14px 0}.plot{height:166px;display:flex;gap:3px;background:repeating-linear-gradient(to top,#e2eaf3 0 1px,transparent 1px 25%);margin:8px 0}
+.col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:1px;min-width:0}
+i{display:block;background:#0879bb;border-radius:3px 3px 0 0;width:46%;max-width:36px}
+i+ i{background:#078376}.legend{justify-content:flex-start;font-size:13px}.legend b{color:#0879bb}.legend b+b{color:#078376}
+.track{height:7px;background:#edf2f7;border-radius:4px;margin:6px 0 14px}.track div{height:100%;background:#0879bb;border-radius:4px}
+details,footer{margin-top:16px}summary{cursor:pointer;font-weight:600}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:right;border-bottom:1px solid #dce5ef;padding:7px 3px}td:first-child,th:first-child{text-align:left}
+@media(max-width:740px){.grid{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr}.tools{gap:5px}button,select{padding:8px;font-size:13px}article{padding:11px}.plot{gap:1px}strong{font-size:25px}h1{font-size:22px}}
+</style>
+<main><header><div><small>PRÉVENTION &nbsp; / &nbsp; LE CHESNE</small><h1>Fiche médicale sur téléphone</h1></div>
+<div class="tools"><select aria-label="Période" id="days"><option value="1">Aujourd’hui</option><option selected value="7">7 derniers jours</option><option value="30">30 derniers jours</option><option value="90">90 derniers jours</option></select><button id="reload">Actualiser</button><button id="csv" disabled>Exporter CSV</button></div></header>
+<p id="status" role="status"></p><div id="body"></div>
+<footer>Heure de Paris · Une action identique est comptée une seule fois par chargement. Les visites ne correspondent pas à des personnes uniques. Un clic ne confirme ni la création d’une fiche ni une inscription au don.</footer></main>`;
+const $=id=>root.getElementById(id),fmt=n=>n.toLocaleString('fr-FR');
+const labels={vue:'Ouvertures de page',facebook:'Depuis Facebook (identifiées)',guide:'Avec ouverture de guide',iphone:'iPhone',samsung:'Samsung',android:'Autre Android',fiche_ios:'Ouvrir ma fiche sur iPhone',parametres:'Ouvrir les paramètres',infos_don:'Plus d’infos sur le don',donneur:'Devenir donneur',agence:'Agence de la biomédecine'};
+let rows=[],seq=0;
+function draw(data,d){
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
+ const empty=()=>Object.fromEntries(Object.keys(labels).map(k=>[k,0])),sum=empty();
+ rows=Array.from({length:d===1?24:d},(_,i)=>({key:d===1?String(i).padStart(2,'0'):new Date(Date.parse(today)+(i-d+1)*86400000).toISOString().slice(0,10),...empty()}));
+ for(const item of data){const r=rows.find(x=>x.key===item.periode),n=Number(item.nombre),k=item.evenement;if(r&&Object.hasOwn(labels,k)&&Number.isSafeInteger(n)){r[k]+=n;sum[k]+=n}}
+ const date=r=>d===1?r.key+' h':r.key.slice(8)+'/'+r.key.slice(5,7);
+ const rate=sum.vue?(100*sum.guide/sum.vue).toLocaleString('fr-FR',{maximumFractionDigits:1})+' %':'—';
+ const max=Math.max(1,...rows.map(r=>Math.max(r.vue,r.guide)));
+ const group=(title,keys)=>'<article><h2>'+title+'</h2>'+keys.map(k=>'<div class="line"><span>'+labels[k]+'</span><b>'+fmt(sum[k])+'</b></div><div class="track"><div style="width:'+Math.min(100,100*sum[k]/Math.max(1,sum.vue))+'%"></div></div>').join('')+'<small>Barres rapportées au nombre d’ouvertures de page.</small></article>';
+ $('body').innerHTML='<div class="grid">'+[['Ouvertures',sum.vue],['Avec guide',sum.guide],['Taux d’ouverture du guide',rate],['Clics « Devenir donneur »',sum.donneur]].map(([l,n])=>'<article>'+l+'<strong>'+fmt(n)+'</strong></article>').join('')+'</div><article id="graph"><h2>Fréquentation par '+(d===1?'heure':'jour')+'</h2><div class="legend"><b>■ Page</b><b>■ Guide ouvert</b><small>Maximum '+fmt(sum.vue?max:0)+'</small></div><div class="plot">'+rows.map(r=>'<div class="col" title="'+date(r)+' · Page '+r.vue+' · Guide '+r.guide+'"><i style="height:'+100*r.vue/max+'%"></i><i style="height:'+100*r.guide/max+'%"></i></div>').join('')+'</div><div class="line"><small>'+date(rows[0])+'</small><small>'+date(rows.at(-1))+'</small></div><details><summary>Détail des ouvertures</summary><table><tr><th>Période</th><th>Page</th><th>Guide</th><th>Facebook</th></tr>'+rows.map(r=>'<tr><td>'+date(r)+'</td><td>'+r.vue+'</td><td>'+r.guide+'</td><td>'+r.facebook+'</td></tr>').join('')+'</table></details></article><div class="duo">'+group('Guides et raccourcis',['iphone','samsung','android','fiche_ios','parametres'])+group('Provenance et liens externes',['facebook','infos_don','donneur','agence'])+'</div>';
+ $('status').textContent=(sum.vue?'Actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Europe/Paris'}):'Aucune ouverture enregistrée sur cette période.')+' · '+fmt(sum.facebook)+' depuis Facebook';
+}
+async function load(){
+ const token=++seq,d=Number($('days').value);
+ $('body').replaceChildren();$('status').textContent='Chargement…';$('csv').disabled=true;
+ try{const {data,error}=await sb.rpc('cis_prevention_bilan',{jours:d});if(token!==seq)return;if(error)throw error;draw(data,d);$('csv').disabled=false}
+ catch(e){if(token===seq)$('status').textContent=e.code==='42501'?'Accès refusé. Vérifiez vos droits administratifs.':e.code==='PGRST202'?'Installez le script SQL du tableau de bord dans Supabase.':'Statistiques indisponibles. Vérifiez la connexion et actualisez.'}
+}
+$('days').onchange=$('reload').onclick=load;
+$('csv').onclick=()=>{const text=[['Période (Paris)',...Object.values(labels)],...rows.map(r=>[r.key.length===2?r.key+' h':r.key,...Object.keys(labels).map(k=>r[k])])].map(r=>r.join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download='prevention-'+$('days').value+'j.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+return load;
+})();
+</script>
+</div></div>
 <div class="window" id="win-settings"><div class="titlebar" data-win="settings"><span>⚙️ Paramètres</span><div class="win-actions"><button class="wbtn" onclick="minWin('settings')" title="Réduire">_</button><button class="wbtn" onclick="maxWin('settings')" title="Plein écran">□</button><button class="x" onclick="closeWin('settings')" title="Fermer">X</button></div></div><div class="content">
 <p><button class="retro" onclick="ouvrirExports()">Ouvrir le centre Export</button></p><fieldset class="group"><legend>Session</legend><p id="settings-user"></p><button class="retro" onclick="logout()">Se déconnecter</button></fieldset>
 <fieldset class="group"><legend>Application</legend>
@@ -666,7 +722,7 @@ function openWin(n){
  const target=document.getElementById("win-"+n);
  if(target){target.classList.add("active","maximized");adminActivate(n);}
  adminHideStart();
- ({formations:()=>CISFormationsAdmin.ouvrir(),teamwork:()=>CISTravail.configuration(),exports:loadExports,cleaning:loadCleaningProducts,users:loadUsers,roles:loadUsers,guards:loadGuards,hourmotifs:loadHourMotifs,events:loadEvents,interviews:loadInterviews,vehicles:()=>{vehLoad();vehHistoryLoad();},pharmacy:()=>{loadPharmacy();chargerArchivesControlesAdmin();},restock:loadRestock}[n]||(()=>{}))()
+ ({prevention:()=>window.bilanPrevention(),formations:()=>CISFormationsAdmin.ouvrir(),teamwork:()=>CISTravail.configuration(),exports:loadExports,cleaning:loadCleaningProducts,users:loadUsers,roles:loadUsers,guards:loadGuards,hourmotifs:loadHourMotifs,events:loadEvents,interviews:loadInterviews,vehicles:()=>{vehLoad();vehHistoryLoad();},pharmacy:()=>{loadPharmacy();chargerArchivesControlesAdmin();},restock:loadRestock}[n]||(()=>{}))()
 }
 
 function ouvrirExports(section){
