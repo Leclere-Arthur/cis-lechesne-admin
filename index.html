@@ -901,7 +901,26 @@ function renderUsers(){
  <div id="user-permissions-${esc(u.id)}" hidden style="display:none">
  <div class="permissions">${PERMS.map(([k,l])=>`<label><input type="checkbox" data-up="${k}" data-uid="${u.id}" ${typeof pers[k]==="boolean"?(pers[k]?"checked":""):((k==="acces_travail_equipe"?usersData.roles.find(x=>String(x.id)===String(u.role_id))?.[k]!==false:r?.[k])?"checked":"")}> ${esc(l)}</label>`).join("")}</div>
  <p><button class="retro" onclick="saveUserPerms('${u.id}')">Enregistrer permissions</button></p></div>
+ <p><button type="button" class="retro" onclick="ouvrirQualificationsUtilisateur(this,'${esc(u.id)}')">Qualifications / Spécialités</button></p><div hidden class="user-qualifications"></div>
  <p><button class="retro" onclick="changePassword('${u.id}','${esc(u.identifiant)}')">Changer code</button> <button class="retro ${u.actif?"danger":""}" onclick="changeState('${u.id}',${!u.actif})">${u.actif?"Désactiver":"Réactiver"}</button></p></div>`}).join("")}</div>`;
+}
+async function ouvrirQualificationsUtilisateur(button,id){
+ const panel=button.parentElement.nextElementSibling;
+ if(!panel.hidden){panel.hidden=true;return;}
+ panel.hidden=false;panel.textContent="Chargement…";
+ const account=currentProfile?.id;
+ try{
+  const [q,u]=await Promise.all([sb.rpc("formation_qualifications_lister"),sb.rpc("formation_qualifications_admin")]);
+  if(q.error)throw q.error;if(u.error)throw u.error;
+  if(!panel.isConnected||currentProfile?.id!==account)return;
+  const user=(u.data||[]).find(x=>x.id===id);
+  if(!user){panel.textContent="Utilisateur actif introuvable.";return;}
+  const list=q.data||[];
+  const familles={sal:"Secours aquatiques",cod:"Conduite",sde:"Sauvetage déblaiement",secourisme:"Secourisme",caisson:"Caisson",prs:"Prévision",eap:"Activités physiques",rad:"Risques radiologiques",rch:"Risques chimiques",fdf:"Feux de forêts",sante:"Santé"};
+  panel.innerHTML=[...new Set(list.map(x=>x.famille))].map(k=>'<fieldset><legend>'+esc(familles[k]||k)+'</legend><div class="permissions">'+list.filter(x=>x.famille===k).map(x=>'<label><input type="checkbox" value="'+esc(x.code)+'" '+((user.qualifications||[]).includes(x.code)?'checked':'')+'> '+esc(x.libelle)+'</label>').join('')+'</div></fieldset>').join('')+'<p><button type="button" class="retro qual-save">Enregistrer les qualifications</button></p><p role="status"></p>';
+  const save=panel.querySelector(".qual-save"),msg=panel.querySelector('[role="status"]');
+  save.onclick=async()=>{if(currentProfile?.id!==account)return;save.disabled=true;const codes=[...panel.querySelectorAll("input:checked")].map(x=>x.value);try{const r=await sb.rpc("formation_qualifications_enregistrer",{p_utilisateur_id:id,p_qualifications:codes});if(r.error)throw r.error;msg.textContent="Qualifications enregistrées.";}catch(e){msg.textContent=e.message||"Erreur.";}finally{save.disabled=false;}};
+ }catch(e){panel.textContent=e.message||"Chargement impossible.";}
 }
 function toggleUserPermissions(button){
  const panel=document.getElementById(button.getAttribute("aria-controls"));
