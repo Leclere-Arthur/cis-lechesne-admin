@@ -899,7 +899,7 @@ function renderUsers(){
  </div><p><button class="retro" onclick="saveAnnuaireUser('${u.id}')">Enregistrer les coordonnées</button></p></fieldset>
  <p><button type="button" class="retro" aria-expanded="false" aria-controls="user-permissions-${esc(u.id)}" onclick="toggleUserPermissions(this)">Détails des permissions</button></p>
  <div id="user-permissions-${esc(u.id)}" hidden style="display:none">
- <div class="permissions">${PERMS.map(([k,l])=>`<label><input type="checkbox" data-up="${k}" data-uid="${u.id}" ${typeof pers[k]==="boolean"?(pers[k]?"checked":""):((k==="acces_travail_equipe"?usersData.roles.find(x=>String(x.id)===String(u.role_id))?.[k]!==false:r?.[k])?"checked":"")}> ${esc(l)}</label>`).join("")}</div>
+ <div class="permissions">${[...PERMS,["acces_connaissances","Accès Espace Connaissances"]].map(([k,l])=>`<label><input type="checkbox" data-up="${k}" data-uid="${u.id}" ${typeof pers[k]==="boolean"?(pers[k]?"checked":""):((k==="acces_travail_equipe"?usersData.roles.find(x=>String(x.id)===String(u.role_id))?.[k]!==false:r?.[k])?"checked":"")}> ${esc(l)}</label>`).join("")}</div>
  <p><button class="retro" onclick="saveUserPerms('${u.id}')">Enregistrer permissions</button></p></div>
  <p><button type="button" class="retro" onclick="ouvrirQualificationsUtilisateur(this,'${esc(u.id)}')">Qualifications / Spécialités</button></p><div hidden class="user-qualifications"></div>
  <p><button class="retro" onclick="changePassword('${u.id}','${esc(u.identifiant)}')">Changer code</button> <button class="retro ${u.actif?"danger":""}" onclick="changeState('${u.id}',${!u.actif})">${u.actif?"Désactiver":"Réactiver"}</button></p></div>`}).join("")}</div>`;
@@ -948,12 +948,12 @@ function verifierPermissionsEnregistrees(souhaitees,actuelles){
 async function saveUserPerms(id){
  const cle="utilisateur:"+id;if(permissionsEnregistrementEnCours.has(cle))return;
  const cases=[...document.querySelectorAll(`[data-up][data-uid="${CSS.escape(String(id))}"]`)];
- const permissions=Object.fromEntries(cases.map(x=>[x.dataset.up,x.checked]));
+ const permissions=Object.fromEntries(cases.filter(x=>x.dataset.up!=="acces_connaissances").map(x=>[x.dataset.up,x.checked])); const connaissances=cases.find(x=>x.dataset.up==="acces_connaissances")?.checked===true;
  permissionsEnregistrementEnCours.add(cle);cases.forEach(x=>x.disabled=true);
  try{
   await obtenirSessionAdminValide();
   const {data,error}=await sb.rpc("cis_travail_permissions_utilisateur",{p_user_id:id,p_permissions:permissions});if(error)throw error;
-  verifierPermissionsEnregistrees(permissions,data?.permissions_personnalisees);
+  verifierPermissionsEnregistrees(permissions,data?.permissions_personnalisees); const memo=await sb.rpc("cis_connaissances_permission",{p_user_id:id,p_autorise:connaissances});if(memo.error)throw memo.error;
   alert("Permissions enregistrées.");await loadUsers();
  }catch(e){alert("Enregistrement impossible : "+e.message);}finally{permissionsEnregistrementEnCours.delete(cle);cases.forEach(x=>x.disabled=false);}
 }
