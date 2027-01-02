@@ -53,7 +53,7 @@ async function loadItems(){
  state.items=[];
  if(state.zone)state.items=check(await sb.from('cis_vehicule_materiels').select('*').eq('zone_id',state.zone).order('ordre').order('nom'));
  el('veh-items-wrap').style.display=state.zone?'block':'none';
- el('veh-items').innerHTML=state.items.map(m=>`<div class="card" style="margin:8px 0"><div class="gridform"><label>Matériel</label><input class="retro" id="vm-name-${m.id}" value="${esc(m.nom)}"><label>Quantité attendue</label><input class="retro" type="number" min="1" id="vm-qty-${m.id}" value="${m.quantite}" oninput="vehDatesQuantite('${m.id}')"><label>Ordre</label><input class="retro" type="number" id="vm-order-${m.id}" value="${m.ordre}"><label>État de référence</label><select class="retro" id="vm-condition-${m.id}"><option value="bon" ${m.etat_reference==='bon'?'selected':''}>Bon</option><option value="a_surveiller" ${m.etat_reference==='a_surveiller'?'selected':''}>À surveiller</option><option value="hs" ${m.etat_reference==='hs'?'selected':''}>HS</option></select><label>Notes</label><input class="retro" id="vm-notes-${m.id}" value="${esc(m.notes||'')}"></div>${expirationBlock(m.id,m.quantite,Array.isArray(m.dates_peremption)?m.dates_peremption:[])}<p><button class="retro" onclick="vehItemSave('${m.id}')">Enregistrer</button> <button class="retro danger" onclick="vehItemDelete('${m.id}')">Supprimer</button></p></div>`).join('')||'<p>Pas encore de matériel dans cette zone.</p>';
+ el('veh-items').innerHTML=state.items.map(m=>`<div class="card" style="margin:8px 0"><div class="gridform"><label>Matériel</label><input class="retro" id="vm-name-${m.id}" value="${esc(m.nom)}"><label>Quantité attendue</label><input class="retro" type="number" min="1" id="vm-qty-${m.id}" value="${m.quantite}" oninput="vehDatesQuantite('${m.id}')"><label>Ordre</label><input class="retro" type="number" id="vm-order-${m.id}" value="${m.ordre}"><label>État de référence</label><select class="retro" id="vm-condition-${m.id}"><option value="bon" ${m.etat_reference==='bon'?'selected':''}>Bon</option><option value="a_surveiller" ${m.etat_reference==='a_surveiller'?'selected':''}>À surveiller</option><option value="hs" ${m.etat_reference==='hs'?'selected':''}>HS</option></select><label>Notes</label><input class="retro" id="vm-notes-${m.id}" value="${esc(m.notes||'')}"></div><label><input type="checkbox" id="vm-suivi-${m.id}" ${m.suivi_peremption?'checked':''}> Contrôle obligatoire des péremptions</label>${expirationBlock(m.id,m.quantite,Array.isArray(m.dates_peremption)?m.dates_peremption:[])}<p><button class="retro" onclick="vehItemSave('${m.id}')">Enregistrer</button> <button class="retro danger" onclick="vehItemDelete('${m.id}')">Supprimer</button></p></div>`).join('')||'<p>Pas encore de matériel dans cette zone.</p>';
 }
 async function createVehicle(){const nom=el('veh-new-name').value.trim(),code=el('veh-new-code').value.trim();if(!nom)return alert('Indique un nom.');try{const d=check(await sb.from('cis_vehicules').insert({nom,code}).select());el('veh-new-name').value='';el('veh-new-code').value='';state.vehicle=d[0].id;state.zone=null;await load()}catch(e){error(e)}}
 async function saveVehicle(){const v=state.vehicle;if(!v)return;try{check(await sb.from('cis_vehicules').update({nom:el('veh-name').value.trim(),code:el('veh-code').value.trim(),actif:el('veh-active').checked}).eq('id',v).select());await load()}catch(e){error(e)}}
@@ -102,7 +102,7 @@ async function createItem(){
  try{
   const quantite=quantityValue(el('veh-new-qty').value);if(!updateExpirationFields('new'))return;
   const dates_peremption=readExpirationDates('new',quantite);
-  check(await sb.from('cis_vehicule_materiels').insert({zone_id:state.zone,nom,quantite,dates_peremption,ordre:state.items.length}).select());
+  check(await sb.from('cis_vehicule_materiels').insert({zone_id:state.zone,nom,quantite,dates_peremption,suivi_peremption:!!el('vm-suivi-new')?.checked||dates_peremption.some(Boolean),ordre:state.items.length}).select());
   el('veh-new-item').value='';el('veh-new-qty').value='1';el('vm-exp-new').innerHTML=expirationInputs('new',1);
   await loadItems();
  }catch(e){error(e)}
@@ -112,7 +112,7 @@ async function saveItem(id){
  try{
   const quantite=quantityValue(el('vm-qty-'+id).value);if(!updateExpirationFields(id))return;
   const dates_peremption=readExpirationDates(id,quantite);
-  check(await sb.from('cis_vehicule_materiels').update({nom:el('vm-name-'+id).value.trim(),quantite,dates_peremption,ordre:Number(el('vm-order-'+id).value)||0,etat_reference:el('vm-condition-'+id).value,notes:el('vm-notes-'+id).value.trim()}).eq('id',id).select());
+  check(await sb.from('cis_vehicule_materiels').update({nom:el('vm-name-'+id).value.trim(),quantite,dates_peremption,suivi_peremption:!!el('vm-suivi-'+id)?.checked||dates_peremption.some(Boolean),ordre:Number(el('vm-order-'+id).value)||0,etat_reference:el('vm-condition-'+id).value,notes:el('vm-notes-'+id).value.trim()}).eq('id',id).select());
   await loadItems();
  }catch(e){error(e)}
 }
