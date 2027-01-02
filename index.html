@@ -916,7 +916,7 @@ async function ouvrirQualificationsUtilisateur(button,id){
   const user=(u.data||[]).find(x=>x.id===id);
   if(!user){panel.textContent="Utilisateur actif introuvable.";return;}
   const list=q.data||[];
-  const familles={sal:"Secours aquatiques",cod:"Conduite",sde:"Sauvetage déblaiement",secourisme:"Secourisme",caisson:"Caisson",prs:"Prévision",eap:"Activités physiques",rad:"Risques radiologiques",rch:"Risques chimiques",fdf:"Feux de forêts",sante:"Santé"};
+  const familles={sal:"Secours aquatiques",cod:"Conduite",sde:"Sauvetage déblaiement",secourisme:"Secourisme",caisson:"Caisson",prs:"Prévision",eap:"Activités physiques",rad:"Risques radiologiques",rch:"Risques chimiques",fdf:"Feux de forêts",sante:"Santé",sr:"Formateur Secours Routier",cdt:"Chaîne de commandement"};
   panel.innerHTML=[...new Set(list.map(x=>x.famille))].map(k=>'<fieldset><legend>'+esc(familles[k]||k)+'</legend><div class="permissions">'+list.filter(x=>x.famille===k).map(x=>'<label><input type="checkbox" value="'+esc(x.code)+'" '+((user.qualifications||[]).includes(x.code)?'checked':'')+'> '+esc(x.libelle)+'</label>').join('')+'</div></fieldset>').join('')+'<p><button type="button" class="retro qual-save">Enregistrer les qualifications</button></p><p role="status"></p>';
   const save=panel.querySelector(".qual-save"),msg=panel.querySelector('[role="status"]');
   save.onclick=async()=>{if(currentProfile?.id!==account)return;save.disabled=true;const codes=[...panel.querySelectorAll("input:checked")].map(x=>x.value);try{const r=await sb.rpc("formation_qualifications_enregistrer",{p_utilisateur_id:id,p_qualifications:codes});if(r.error)throw r.error;msg.textContent="Qualifications enregistrées.";}catch(e){msg.textContent=e.message||"Erreur.";}finally{save.disabled=false;}};
